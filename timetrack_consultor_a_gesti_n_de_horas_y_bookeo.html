@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConsultTime | Registro de Horas y Bookeo Diario</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#172033',
+                            900: '#0f172a',
+                        },
+                        indigo: {
+                            550: '#4f46e5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados sutiles para barras de desplazamiento y transiciones */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Contenedor de Notificaciones Toast (Reemplaza cualquier alert/confirm) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Barra Superior / Header Corporativo -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+                <!-- Logo y Marca -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-600 p-2 rounded-xl shadow-inner flex items-center justify-center">
+                            <i data-lucide="clock" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-lg font-bold tracking-tight text-white">ConsultTime</h1>
+                                <span class="text-[11px] font-semibold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full">40 Consultores · 8 Equipos</span>
+                            </div>
+                            <p class="text-xs text-slate-400" id="header-date-display">Cargando fecha...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selector Rápido de Usuario Activo (Equipo + Consultor) -->
+                <div class="flex flex-wrap items-center gap-2 bg-slate-800/90 p-2 rounded-xl border border-slate-700/80">
+                    <div class="flex items-center gap-1.5 text-xs text-slate-300 pl-1">
+                        <i data-lucide="user-check" class="w-4 h-4 text-indigo-400"></i>
+                        <span class="hidden sm:inline font-medium">Usuario Activo:</span>
+                    </div>
+                    <select id="active-team-select" aria-label="Seleccionar Equipo" class="bg-slate-900 text-white text-xs sm:text-sm rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                        <!-- Opciones generadas dinámicamente -->
+                    </select>
+                    <select id="active-consultant-select" aria-label="Seleccionar Consultor" class="bg-slate-900 text-white text-xs sm:text-sm rounded-lg px-2.5 py-1.5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium cursor-pointer min-w-[175px]">
+                        <!-- Opciones generadas dinámicamente -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Navegación por Pestañas (Tabs) -->
+            <nav class="flex space-x-1 overflow-x-auto pb-0 pt-1 border-t border-slate-800/80" aria-label="Vistas principales">
+                <button onclick="switchTab('registro')" id="tab-btn-registro" class="tab-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 border-indigo-500 text-white whitespace-nowrap transition-colors">
+                    <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    <span>Mi Registro & Bookeo Hoy</span>
+                </button>
+                <button onclick="switchTab('equipos')" id="tab-btn-equipos" class="tab-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition-colors">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Estado de los 8 Equipos (Hoy)</span>
+                    <span id="badge-booked-count" class="ml-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs px-2 py-0.5 rounded-full font-semibold">0/40</span>
+                </button>
+                <button onclick="switchTab('consolidado')" id="tab-btn-consolidado" class="tab-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition-colors">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Consolidado por Códigos & Exportar</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 1: MI REGISTRO & BOOKEO HOY                                     -->
+        <!-- ===================================================================== -->
+        <section id="view-registro" class="space-y-6 fade-in">
+            
+            <!-- Banner Superior: Bookeo Rápido del Día Corriente (One-Click Check-in) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-6 text-white">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                        <div class="space-y-1.5 max-w-2xl">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    Bookeo del Día Corriente
+                                </span>
+                                <span id="user-team-pill" class="text-xs text-slate-300 bg-white/10 px-2.5 py-0.5 rounded-full">Equipo 1</span>
+                                <span id="user-default-code-pill" class="text-xs text-indigo-200 bg-indigo-500/20 px-2.5 py-0.5 rounded-full font-mono">Proyecto habitual: FAC-001-ERP</span>
+                            </div>
+                            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">
+                                Hola, <span id="welcome-consultant-name" class="text-indigo-300">Consultor</span>
+                            </h2>
+                            <p class="text-sm text-slate-300" id="booking-status-subtitle">
+                                Confirmá tu disponibilidad del día corriente en un clic o imputá tus horas por código de proyecto.
+                            </p>
+                        </div>
+
+                        <!-- Acciones de Bookeo Instantáneo -->
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white/5 p-3.5 rounded-xl border border-white/10 backdrop-blur-sm">
+                            <div class="flex flex-col gap-1">
+                                <label for="quick-booking-status" class="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">Modalidad / Ubicación Hoy</label>
+                                <select id="quick-booking-status" class="bg-slate-900/90 text-white text-sm rounded-lg px-3 py-2 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                    <option value="En Cliente">🏢 En Cliente</option>
+                                    <option value="Remoto / Disponible">💻 Remoto / Disponible</option>
+                                    <option value="Oficina Central">🏛️ Oficina Central</option>
+                                    <option value="Asignado Full-Time">⚡ Asignado Full-Time</option>
+                                    <option value="En Viaje / Traslado">✈️ En Viaje / Traslado</option>
+                                </select>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row gap-2 sm:pt-4">
+                                <button type="button" onclick="handleQuickBookDay(false)" id="btn-book-presence" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all active:scale-95 cursor-pointer">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    <span>Bookear Día Hoy</span>
+                                </button>
+                                <button type="button" onclick="handleQuickBookDay(true)" id="btn-book-8h" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all active:scale-95 cursor-pointer" title="Bookea tu presencia hoy y carga automáticamente 8 horas en tu proyecto habitual">
+                                    <i data-lucide="zap" class="w-4 h-4"></i>
+                                    <span>Bookear + 8h Habitual</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Barra de estado actual del usuario hoy -->
+                    <div id="today-booking-banner" class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2" id="today-booking-indicator">
+                            <!-- Rellenado dinámicamente -->
+                        </div>
+                        <div class="flex items-center gap-4 text-slate-300">
+                            <span>Global empresa hoy: <strong id="global-booked-summary" class="text-white">0/40 bookeados</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grid Principal: Formulario de Carga + Resumen Diario e Historial -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Columna Izquierda: Formulario de Carga de Horas por Códigos (5 cols) -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <div class="bg-indigo-50 text-indigo-600 p-2 rounded-lg">
+                                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900" id="form-title">Cargar Horas a Código</h3>
+                                    <p class="text-xs text-slate-500">Imputación diaria de tiempos por proyecto</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="openCodesModal()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1.5 rounded-lg transition-colors">
+                                <i data-lucide="folder-cog" class="w-3.5 h-3.5"></i>
+                                <span>Códigos</span>
+                            </button>
+                        </div>
+
+                        <form id="time-entry-form" onsubmit="handleSaveTimeEntry(event)" class="space-y-4">
+                            <input type="hidden" id="entry-edit-id" value="">
+
+                            <!-- Fecha -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label for="entry-date" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Fecha de imputación</label>
+                                    <button type="button" onclick="setFormDateToday()" class="text-xs font-medium text-indigo-600 hover:underline">Hoy</button>
+                                </div>
+                                <input type="date" id="entry-date" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-slate-50/50">
+                            </div>
+
+                            <!-- Código de Proyecto (Buscable y Categorizado) -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label for="entry-code" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Código de Proyecto</label>
+                                    <span id="selected-code-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Facturable</span>
+                                </div>
+                                
+                                <!-- Buscador rápido de código -->
+                                <div class="relative mb-2">
+                                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                                    <input type="text" id="code-search-input" oninput="filterCodeOptions()" placeholder="Filtrar código o cliente (ej. ERP, LIC, CAP)..." class="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50">
+                                </div>
+
+                                <select id="entry-code" onchange="updateSelectedCodeBadge()" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white font-medium">
+                                    <!-- Optgroups generados dinámicamente -->
+                                </select>
+                            </div>
+
+                            <!-- Cantidad de Horas + Botones Rápidos -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label for="entry-hours" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Horas Trabajadas</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="setQuickHours(0.5)" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 transition-colors">0.5h</button>
+                                        <button type="button" onclick="setQuickHours(1)" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 transition-colors">1h</button>
+                                        <button type="button" onclick="setQuickHours(2)" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 transition-colors">2h</button>
+                                        <button type="button" onclick="setQuickHours(4)" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 transition-colors">4h</button>
+                                        <button type="button" onclick="setQuickHours(8)" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 transition-colors">8h</button>
+                                    </div>
+                                </div>
+                                <div class="relative">
+                                    <input type="number" id="entry-hours" step="0.25" min="0.25" max="24" value="4" oninput="checkHoursWarning()" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                    <span class="absolute right-3.5 top-2.5 text-xs font-medium text-slate-400">horas</span>
+                                </div>
+                                <!-- Alerta dinámica si supera 8h o 12h -->
+                                <div id="hours-warning-box" class="hidden mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+                                    <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                                    <span id="hours-warning-text">Atención: El total diario superará las 8 horas estándar.</span>
+                                </div>
+                            </div>
+
+                            <!-- Notas / Entregable breve -->
+                            <div>
+                                <label for="entry-notes" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Entregable / Notas <span class="text-slate-400 font-normal lowercase">(opcional)</span></label>
+                                <textarea id="entry-notes" rows="2" placeholder="Ej: Relevamiento funcional módulo compras, workshop con cliente..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                            </div>
+
+                            <!-- Botones Submit / Cancelar Edición -->
+                            <div class="flex items-center gap-2 pt-1">
+                                <button type="submit" id="btn-submit-entry" class="flex-1 inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-sm transition-all active:scale-[0.99] cursor-pointer">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                    <span id="btn-submit-text">Registrar Horas</span>
+                                </button>
+                                <button type="button" id="btn-cancel-edit" onclick="cancelEditEntry()" class="hidden px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-sm font-medium transition-colors">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Progreso Diario e Historial del Consultor (7 cols) -->
+                <div class="lg:col-span-7 space-y-6">
+                    
+                    <!-- Tarjeta de Resumen Diario (Progreso hacia 8 horas) -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Jornada del Día Seleccionado</h3>
+                                <p class="text-xs text-slate-500" id="selected-date-label">Resumen de horas cargadas para hoy</p>
+                            </div>
+                            <div class="text-left sm:text-right">
+                                <span id="day-total-hours" class="text-2xl font-bold text-slate-900">0.0</span>
+                                <span class="text-sm text-slate-500 font-medium">/ 8.0 hs objetivo</span>
+                            </div>
+                        </div>
+
+                        <!-- Barra de Progreso -->
+                        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden mb-4 border border-slate-200/60">
+                            <div id="day-progress-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+
+                        <!-- Mini desglose por tipo de hora del día -->
+                        <div class="grid grid-cols-3 gap-3 pt-1">
+                            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3">
+                                <div class="text-[11px] font-semibold uppercase text-emerald-700">Facturables</div>
+                                <div class="text-lg font-bold text-emerald-900 mt-0.5" id="day-billable-hours">0.0 hs</div>
+                            </div>
+                            <div class="bg-amber-50/70 border border-amber-100 rounded-xl p-3">
+                                <div class="text-[11px] font-semibold uppercase text-amber-700">Preventa</div>
+                                <div class="text-lg font-bold text-amber-900 mt-0.5" id="day-presales-hours">0.0 hs</div>
+                            </div>
+                            <div class="bg-slate-100/80 border border-slate-200/80 rounded-xl p-3">
+                                <div class="text-[11px] font-semibold uppercase text-slate-600">Internas</div>
+                                <div class="text-lg font-bold text-slate-800 mt-0.5" id="day-internal-hours">0.0 hs</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabla de Registros del Consultor Activo -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Mis Registros de Horas</h3>
+                                <p class="text-xs text-slate-500">Historial reciente del consultor activo</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <select id="user-entries-filter" onchange="renderUserEntriesTable()" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="selected_date">Fecha seleccionada en formulario</option>
+                                    <option value="all">Todos mis registros</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                        <th class="py-3 px-4">Fecha</th>
+                                        <th class="py-3 px-4">Código & Proyecto</th>
+                                        <th class="py-3 px-4">Tipo</th>
+                                        <th class="py-3 px-4 text-right">Horas</th>
+                                        <th class="py-3 px-4 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="user-entries-tbody" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Filas generadas dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 2: ESTADO DE LOS 8 EQUIPOS (HOY)                                -->
+        <!-- ===================================================================== -->
+        <section id="view-equipos" class="hidden space-y-6 fade-in">
+            
+            <!-- KPIs Generales de Hoy (40 Consultores) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bookeados Hoy</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1" id="kpi-booked-total">0 / 40</p>
+                        <p class="text-xs text-emerald-600 font-medium mt-0.5" id="kpi-booked-pct">0% del personal</p>
+                    </div>
+                    <div class="bg-emerald-50 text-emerald-600 p-3 rounded-xl">
+                        <i data-lucide="user-check" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pendientes de Bookeo</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1" id="kpi-pending-total">40</p>
+                        <p class="text-xs text-amber-600 font-medium mt-0.5">Sin check-in ni horas hoy</p>
+                    </div>
+                    <div class="bg-amber-50 text-amber-600 p-3 rounded-xl">
+                        <i data-lucide="clock-alert" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Horas Cargadas Hoy</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1" id="kpi-today-hours">0.0 hs</p>
+                        <p class="text-xs text-indigo-600 font-medium mt-0.5" id="kpi-today-billable-pct">0% facturables</p>
+                    </div>
+                    <div class="bg-indigo-50 text-indigo-600 p-3 rounded-xl">
+                        <i data-lucide="briefcase" class="w-6 h-6"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Equipos Completos</p>
+                        <p class="text-2xl font-bold text-slate-900 mt-1" id="kpi-teams-complete">0 / 8</p>
+                        <p class="text-xs text-slate-500 mt-0.5">100% del equipo bookeado</p>
+                    </div>
+                    <div class="bg-slate-100 text-slate-700 p-3 rounded-xl">
+                        <i data-lucide="layers" class="w-6 h-6"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de Filtros de Equipos -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Filtrar vista:</span>
+                    <button onclick="setTeamsFilter('all')" id="filter-team-all" class="team-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition-colors">Todos (40)</button>
+                    <button onclick="setTeamsFilter('booked')" id="filter-team-booked" class="team-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Bookeados Hoy</button>
+                    <button onclick="setTeamsFilter('pending')" id="filter-team-pending" class="team-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">Faltantes Hoy</button>
+                </div>
+                <div class="text-xs text-slate-500 flex items-center gap-1.5">
+                    <i data-lucide="info" class="w-4 h-4 text-indigo-500"></i>
+                    <span>Hacé clic en un consultor para cambiar a su perfil o bookearlo.</span>
+                </div>
+            </div>
+
+            <!-- Grid de los 8 Equipos (5 personas por equipo = 40 personas) -->
+            <div id="teams-grid-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+                <!-- Tarjetas de Equipo 1 a Equipo 8 generadas dinámicamente -->
+            </div>
+
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- VISTA 3: CONSOLIDADO POR CÓDIGOS & EXPORTACIÓN                        -->
+        <!-- ===================================================================== -->
+        <section id="view-consolidado" class="hidden space-y-6 fade-in">
+            
+            <!-- Controles de Filtro y Exportación CSV -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+                        <div>
+                            <label for="report-filter-team" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Equipo</label>
+                            <select id="report-filter-team" onchange="renderConsolidatedReport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="ALL">Todos los Equipos (1 al 8)</option>
+                                <!-- Opciones generadas dinámicamente -->
+                            </select>
+                        </div>
+                        <div>
+                            <label for="report-filter-category" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Categoría Código</label>
+                            <select id="report-filter-category" onchange="renderConsolidatedReport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="ALL">Todas las categorías</option>
+                                <option value="Facturable">Facturable (FAC)</option>
+                                <option value="Preventa">Preventa (PRE)</option>
+                                <option value="Interno">Interno (INT)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="report-date-from" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Desde</label>
+                            <input type="date" id="report-date-from" onchange="renderConsolidatedReport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label for="report-date-to" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Hasta</label>
+                            <input type="date" id="report-date-to" onchange="renderConsolidatedReport()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openCodesModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors cursor-pointer">
+                            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                            <span>Gestionar Códigos</span>
+                        </button>
+                        <button type="button" onclick="exportToCSV()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Exportar CSV (Excel)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Métricas de Utilización y Rentabilidad -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Horas Período</span>
+                    <div class="text-2xl font-bold text-slate-900 mt-1" id="rep-total-hours">0.0 hs</div>
+                    <p class="text-xs text-slate-500 mt-1" id="rep-total-records">0 registros imputados</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 border-l-4 border-l-emerald-500">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Horas Facturables (FAC)</span>
+                    <div class="text-2xl font-bold text-slate-900 mt-1" id="rep-billable-hours">0.0 hs</div>
+                    <p class="text-xs font-semibold text-emerald-600 mt-1" id="rep-utilization-rate">Tasa de utilización: 0%</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 border-l-4 border-l-amber-500">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Horas Preventa (PRE)</span>
+                    <div class="text-2xl font-bold text-slate-900 mt-1" id="rep-presales-hours">0.0 hs</div>
+                    <p class="text-xs text-slate-500 mt-1" id="rep-presales-pct">0% del total</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 border-l-4 border-l-slate-400">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Horas Internas (INT)</span>
+                    <div class="text-2xl font-bold text-slate-900 mt-1" id="rep-internal-hours">0.0 hs</div>
+                    <p class="text-xs text-slate-500 mt-1" id="rep-internal-pct">0% del total</p>
+                </div>
+            </div>
+
+            <!-- Tabla Dinámica Consolidada por Código -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Consolidado por Código de Proyecto</h3>
+                        <p class="text-xs text-slate-500">Agrupación de horas imputadas según filtros aplicados</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">Código</th>
+                                <th class="py-3 px-4">Cliente / Proyecto</th>
+                                <th class="py-3 px-4">Categoría</th>
+                                <th class="py-3 px-4 text-center">Consultores</th>
+                                <th class="py-3 px-4 text-right">Horas Totales</th>
+                                <th class="py-3 px-4 w-48">% Participación</th>
+                            </tr>
+                        </thead>
+                        <tbody id="consolidated-codes-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Filas generadas dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tabla Detallada de Todos los Registros Filtrados -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Detalle de Imputaciones</h3>
+                        <p class="text-xs text-slate-500">Listado cronológico de cargas individuales</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-96">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 bg-slate-50 shadow-sm">
+                            <tr class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">Fecha</th>
+                                <th class="py-3 px-4">Equipo</th>
+                                <th class="py-3 px-4">Consultor</th>
+                                <th class="py-3 px-4">Código</th>
+                                <th class="py-3 px-4">Notas</th>
+                                <th class="py-3 px-4 text-right">Horas</th>
+                            </tr>
+                        </thead>
+                        <tbody id="consolidated-detail-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <!-- Filas generadas dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer con Botón para Reiniciar Datos de Demo -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-700">ConsultTime</span>
+                <span>· Sistema interno de registro de horas y bookeo diario (40 consultores · 8 equipos)</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="button" onclick="openResetModal()" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-rose-600 font-medium px-2.5 py-1 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Reiniciar datos de demo</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: GESTOR DE CÓDIGOS DE PROYECTO                                  -->
+    <!-- ===================================================================== -->
+    <div id="codes-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden fade-in">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-indigo-100 text-indigo-600 p-2 rounded-lg">
+                        <i data-lucide="folder-cog" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Catálogo de Códigos de Proyecto</h3>
+                        <p class="text-xs text-slate-500">Agregá o editá códigos habilitados para imputación de horas</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeCodesModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200/60">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Formulario para Agregar / Editar Código -->
+            <form id="code-manager-form" onsubmit="handleSaveProjectCode(event)" class="p-5 bg-indigo-50/40 border-b border-slate-200 space-y-3">
+                <input type="hidden" id="code-edit-original" value="">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div class="sm:col-span-4">
+                        <label class="block text-[11px] font-semibold uppercase text-slate-600 mb-1">Código</label>
+                        <input type="text" id="new-code-id" placeholder="Ej: FAC-004-CRM" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    </div>
+                    <div class="sm:col-span-5">
+                        <label class="block text-[11px] font-semibold uppercase text-slate-600 mb-1">Cliente / Descripción</label>
+                        <input type="text" id="new-code-name" placeholder="Ej: Banco Sur - Implementación CRM" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-semibold uppercase text-slate-600 mb-1">Categoría</label>
+                        <select id="new-code-category" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            <option value="Facturable">Facturable</option>
+                            <option value="Preventa">Preventa</option>
+                            <option value="Interno">Interno</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" id="btn-cancel-code-edit" onclick="resetCodeManagerForm()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Cancelar edición</button>
+                    <button type="submit" id="btn-save-code" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm transition-colors cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span id="btn-save-code-text">Agregar Código</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Lista de Códigos Existentes -->
+            <div class="flex-1 overflow-y-auto p-5">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="pb-2.5">Código</th>
+                            <th class="pb-2.5">Proyecto / Descripción</th>
+                            <th class="pb-2.5">Categoría</th>
+                            <th class="pb-2.5 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="codes-modal-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- Generado dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: CONFIRMACIÓN DE REINICIO DE DATOS DEMO (Sin confirm() nativo)  -->
+    <!-- ===================================================================== -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 fade-in">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="bg-rose-100 p-2.5 rounded-xl">
+                    <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900">¿Reiniciar datos de demostración?</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-5">
+                Se restaurarán los 40 consultores, los 8 equipos, los códigos base y los registros de ejemplo del día de hoy. Cualquier cambio personalizado se sobrescribirá.
+            </p>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" onclick="confirmResetDemoData()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm cursor-pointer">
+                    Sí, reiniciar datos
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- LÓGICA JAVASCRIPT DE LA APLICACIÓN                                    -->
+    <!-- ===================================================================== -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. CONSTANTES Y ESTRUCTURA INICIAL (40 CONSULTORES EN 8 EQUIPOS)
+        // ---------------------------------------------------------------------
+        const STORAGE_KEYS = {
+            CODES: 'consulttime_codes_v1',
+            ENTRIES: 'consulttime_entries_v1',
+            BOOKINGS: 'consulttime_bookings_v1',
+            ACTIVE_USER: 'consulttime_active_user_v1'
+        };
+
+        // Obtener fecha local en formato YYYY-MM-DD
+        function getTodayStr() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getYesterdayStr() {
+            const d = new Date();
+            d.setDate(d.getDate() - 1);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Definición de los 8 equipos de trabajo
+        const TEAMS = [
+            { id: 1, name: 'Equipo 1 · Estrategia & ERP', lead: 'Martín Silva' },
+            { id: 2, name: 'Equipo 2 · Transformación Financiera', lead: 'Carolina Méndez' },
+            { id: 3, name: 'Equipo 3 · Data & Analytics', lead: 'Lucas Pereyra' },
+            { id: 4, name: 'Equipo 4 · Cloud & Arquitectura', lead: 'Sofía Benítez' },
+            { id: 5, name: 'Equipo 5 · Operaciones & Supply Chain', lead: 'Diego Navarro' },
+            { id: 6, name: 'Equipo 6 · Capital Humano & Cambio', lead: 'Valentina Ríos' },
+            { id: 7, name: 'Equipo 7 · Ciberseguridad & Riesgo', lead: 'Javier Morales' },
+            { id: 8, name: 'Equipo 8 · Innovación & IA Aplicada', lead: 'Camila Acosta' }
+        ];
+
+        // 40 consultores precargados (5 por equipo) con proyecto habitual asignado
+        const CONSULTANTS = [
+            // Equipo 1
+            { id: 'c01', name: 'Martín Silva', role: 'Líder de Equipo', teamId: 1, defaultCode: 'FAC-001-ERP' },
+            { id: 'c02', name: 'Lucía Fernández', role: 'Consultora Senior', teamId: 1, defaultCode: 'FAC-001-ERP' },
+            { id: 'c03', name: 'Gonzalo Ruiz', role: 'Consultor Functional', teamId: 1, defaultCode: 'FAC-001-ERP' },
+            { id: 'c04', name: 'Paula Castro', role: 'Analista ERP', teamId: 1, defaultCode: 'PRE-010-LIC' },
+            { id: 'c05', name: 'Mateo Herrera', role: 'Consultor Junior', teamId: 1, defaultCode: 'FAC-001-ERP' },
+            // Equipo 2
+            { id: 'c06', name: 'Carolina Méndez', role: 'Líder de Equipo', teamId: 2, defaultCode: 'FAC-002-FIN' },
+            { id: 'c07', name: 'Federico Sosa', role: 'Consultor Senior', teamId: 2, defaultCode: 'FAC-002-FIN' },
+            { id: 'c08', name: 'Mariana Gómez', role: 'Especialista Fiscal', teamId: 2, defaultCode: 'FAC-002-FIN' },
+            { id: 'c09', name: 'Nicolás Vega', role: 'Analista Financiero', teamId: 2, defaultCode: 'PRE-011-PROP' },
+            { id: 'c10', name: 'Julieta Ortiz', role: 'Consultora Semi-Sr', teamId: 2, defaultCode: 'FAC-002-FIN' },
+            // Equipo 3
+            { id: 'c11', name: 'Lucas Pereyra', role: 'Líder de Equipo', teamId: 3, defaultCode: 'FAC-003-DATA' },
+            { id: 'c12', name: 'Agustina Rojas', role: 'Data Engineer', teamId: 3, defaultCode: 'FAC-003-DATA' },
+            { id: 'c13', name: 'Tomás Medina', role: 'BI Developer', teamId: 3, defaultCode: 'FAC-003-DATA' },
+            { id: 'c14', name: 'Renata Álvarez', role: 'Data Scientist', teamId: 3, defaultCode: 'PRE-010-LIC' },
+            { id: 'c15', name: 'Sebastián Díaz', role: 'Analista BI', teamId: 3, defaultCode: 'FAC-003-DATA' },
+            // Equipo 4
+            { id: 'c16', name: 'Sofía Benítez', role: 'Líder de Equipo', teamId: 4, defaultCode: 'FAC-004-CLD' },
+            { id: 'c17', name: 'Ignacio Torres', role: 'Arquitecto Cloud', teamId: 4, defaultCode: 'FAC-004-CLD' },
+            { id: 'c18', name: 'Florencia Romero', role: 'DevOps Engineer', teamId: 4, defaultCode: 'FAC-004-CLD' },
+            { id: 'c19', name: 'Andrés Molina', role: 'Consultor Infra', teamId: 4, defaultCode: 'INT-001-CAP' },
+            { id: 'c20', name: 'Brenda Domínguez', role: 'Cloud Analyst', teamId: 4, defaultCode: 'FAC-004-CLD' },
+            // Equipo 5
+            { id: 'c21', name: 'Diego Navarro', role: 'Líder de Equipo', teamId: 5, defaultCode: 'FAC-005-SCM' },
+            { id: 'c22', name: 'Natalia Cabrera', role: 'Consultora Logística', teamId: 5, defaultCode: 'FAC-005-SCM' },
+            { id: 'c23', name: 'Ezequiel Ibáñez', role: 'Especialista Procesos', teamId: 5, defaultCode: 'FAC-005-SCM' },
+            { id: 'c24', name: 'Micaela Suárez', role: 'Analista Lean', teamId: 5, defaultCode: 'PRE-011-PROP' },
+            { id: 'c25', name: 'PabloGiménez', role: 'Consultor Junior', teamId: 5, defaultCode: 'FAC-005-SCM' },
+            // Equipo 6
+            { id: 'c26', name: 'Valentina Ríos', role: 'Líder de Equipo', teamId: 6, defaultCode: 'FAC-006-CHG' },
+            { id: 'c27', name: 'Hernán Quiroga', role: 'Change Manager', teamId: 6, defaultCode: 'FAC-006-CHG' },
+            { id: 'c28', name: 'Gabriela Ponce', role: 'Consultora RRHH', teamId: 6, defaultCode: 'INT-001-CAP' },
+            { id: 'c29', name: 'Ramiro Ferreyra', role: 'Facilitador Ágil', teamId: 6, defaultCode: 'FAC-006-CHG' },
+            { id: 'c30', name: 'Daniela Vera', role: 'Analista Org.', teamId: 6, defaultCode: 'INT-002-REU' },
+            // Equipo 7
+            { id: 'c31', name: 'Javier Morales', role: 'Líder de Equipo', teamId: 7, defaultCode: 'FAC-007-SEC' },
+            { id: 'c32', name: 'Cecilia Campos', role: 'Auditora ISO 27001', teamId: 7, defaultCode: 'FAC-007-SEC' },
+            { id: 'c33', name: 'Matías Delgado', role: 'Especialista Ciber', teamId: 7, defaultCode: 'FAC-007-SEC' },
+            { id: 'c34', name: 'Victoria León', role: 'Consultora Riesgos', teamId: 7, defaultCode: 'PRE-010-LIC' },
+            { id: 'c35', name: 'Leandro Bravo', role: 'Analista SOC', teamId: 7, defaultCode: 'FAC-007-SEC' },
+            // Equipo 8
+            { id: 'c36', name: 'Camila Acosta', role: 'Líder de Equipo', teamId: 8, defaultCode: 'FAC-008-IA' },
+            { id: 'c37', name: 'Esteban Núñez', role: 'AI Engineer', teamId: 8, defaultCode: 'FAC-008-IA' },
+            { id: 'c38', name: 'Rocío Maldonado', role: 'Product Strategist', teamId: 8, defaultCode: 'PRE-011-PROP' },
+            { id: 'c39', name: 'Facundo Godoy', role: 'ML Developer', teamId: 8, defaultCode: 'FAC-008-IA' },
+            { id: 'c40', name: 'Antonella Paz', role: 'UX/AI Researcher', teamId: 8, defaultCode: 'INT-001-CAP' }
+        ];
+
+        // Corregir espacio en c25
+        CONSULTANTS.find(c => c.id === 'c25').name = 'Pablo Giménez';
+
+        // Códigos iniciales realistas
+        const DEFAULT_CODES = [
+            { code: 'FAC-001-ERP', name: 'Grupo Industrial Norte · Implementación SAP S/4HANA', category: 'Facturable' },
+            { code: 'FAC-002-FIN', name: 'Banco Regional · Reingeniería Contable y Tesorería', category: 'Facturable' },
+            { code: 'FAC-003-DATA', name: 'Retail Pacífico · Data Lake & Tableros Ejecutivos', category: 'Facturable' },
+            { code: 'FAC-004-CLD', name: 'Aseguradora Global · Migración Cloud Azure', category: 'Facturable' },
+            { code: 'FAC-005-SCM', name: 'Logística Sur · Optimización Cadena de Suministro', category: 'Facturable' },
+            { code: 'FAC-006-CHG', name: 'Energía Verde · Gestión del Cambio Organizacional', category: 'Facturable' },
+            { code: 'FAC-007-SEC', name: 'Fintech Andina · Auditoría Ciberseguridad y Compliance', category: 'Facturable' },
+            { code: 'FAC-008-IA', name: 'Telecomunicaciones · Copilotos IA Atención al Cliente', category: 'Facturable' },
+            { code: 'PRE-010-LIC', name: 'Licitación Pública · Modernización Plataforma Tributaria', category: 'Preventa' },
+            { code: 'PRE-011-PROP', name: 'Propuesta Comercial · Diagnóstico Transformación Digital', category: 'Preventa' },
+            { code: 'INT-001-CAP', name: 'Academia Interna · Certificaciones y Capacitación', category: 'Interno' },
+            { code: 'INT-002-REU', name: 'Gestión Interna · Reuniones de Equipo y Seguimiento', category: 'Interno' },
+            { code: 'INT-003-ADM', name: 'Administración · Tareas Operativas y Bench', category: 'Interno' }
+        ];
+
+        // Estado global de la aplicación
+        let appState = {
+            codes: [],
+            entries: [],
+            bookings: [], // { id, consultantId, date, status, timestamp }
+            activeConsultantId: 'c01',
+            currentTab: 'registro',
+            teamsFilter: 'all'
+        };
+
+        // ---------------------------------------------------------------------
+        // 2. INICIALIZACIÓN Y DATOS DE EJEMPLO (DEMO REALISTA)
+        // ---------------------------------------------------------------------
+        function generateSeedData() {
+            const today = getTodayStr();
+            const yesterday = getYesterdayStr();
+
+            const sampleStatuses = [
+                'En Cliente',
+                'Remoto / Disponible',
+                'Oficina Central',
+                'Asignado Full-Time',
+                'En Cliente'
+            ];
+
+            const sampleNotes = [
+                'Workshop de relevamiento con usuarios clave',
+                'Configuración de entorno y pruebas integrales',
+                'Armado de entregable ejecutivo para comité',
+                'Sesión de arquitectura y definición de alcance',
+                'Análisis de brechas y documentación funcional',
+                'Revisión de avances con sponsor del cliente'
+            ];
+
+            const entries = [];
+            const bookings = [];
+            let idCounter = 1;
+
+            // Generar registros de ayer para todos los consultores
+            CONSULTANTS.forEach((c, idx) => {
+                entries.push({
+                    id: `seed-y-${idCounter++}`,
+                    consultantId: c.id,
+                    date: yesterday,
+                    code: c.defaultCode,
+                    hours: idx % 4 === 0 ? 6 : 8,
+                    notes: sampleNotes[idx % sampleNotes.length]
+                });
+                if (idx % 4 === 0) {
+                    entries.push({
+                        id: `seed-y-${idCounter++}`,
+                        consultantId: c.id,
+                        date: yesterday,
+                        code: 'INT-002-REU',
+                        hours: 2,
+                        notes: 'Reunión semanal de alineación de equipo'
+                    });
+                }
+            });
+
+            // Generar actividad realista para HOY (28 de 40 bookeados, varios con horas ya cargadas)
+            // Dejamos sin bookear algunos por equipo para que el tablero de líderes muestre pendientes reales
+            CONSULTANTS.forEach((c, idx) => {
+                const posInTeam = idx % 5; // 0, 1, 2, 3, 4
+                // Por ejemplo, en cada equipo los primeros 3 o 4 ya bookearon hoy, y 1 o 2 faltan
+                const shouldBookToday = (posInTeam < 3) || (posInTeam === 3 && c.teamId % 2 === 1);
+
+                if (shouldBookToday) {
+                    const hour = 8 + (idx % 2);
+                    const min = String((idx * 7) % 59).padStart(2, '0');
+                    bookings.push({
+                        id: `book-${c.id}-${today}`,
+                        consultantId: c.id,
+                        date: today,
+                        status: sampleStatuses[idx % sampleStatuses.length],
+                        timestamp: `0${hour}:${min}`
+                    });
+
+                    // A la mayoría de los que bookearon hoy les cargamos horas parciales o completas
+                    if (posInTeam < 3) {
+                        const hrs = posInTeam === 0 ? 8 : (posInTeam === 1 ? 6 : 4);
+                        entries.push({
+                            id: `seed-t-${idCounter++}`,
+                            consultantId: c.id,
+                            date: today,
+                            code: c.defaultCode,
+                            hours: hrs,
+                            notes: sampleNotes[(idx + 2) % sampleNotes.length]
+                        });
+                        if (posInTeam === 1) {
+                            entries.push({
+                                id: `seed-t-${idCounter++}`,
+                                consultantId: c.id,
+                                date: today,
+                                code: 'INT-002-REU',
+                                hours: 2,
+                                notes: 'Daily de seguimiento con líder de equipo'
+                            });
+                        }
+                    }
+                }
+            });
+
+            return {
+                codes: JSON.parse(JSON.stringify(DEFAULT_CODES)),
+                entries,
+                bookings
+            };
+        }
+
+        function loadState() {
+            try {
+                const savedCodes = localStorage.getItem(STORAGE_KEYS.CODES);
+                const savedEntries = localStorage.getItem(STORAGE_KEYS.ENTRIES);
+                const savedBookings = localStorage.getItem(STORAGE_KEYS.BOOKINGS);
+                const savedUser = localStorage.getItem(STORAGE_KEYS.ACTIVE_USER);
+
+                if (savedCodes && savedEntries && savedBookings) {
+                    appState.codes = JSON.parse(savedCodes);
+                    appState.entries = JSON.parse(savedEntries);
+                    appState.bookings = JSON.parse(savedBookings);
+                } else {
+                    const seed = generateSeedData();
+                    appState.codes = seed.codes;
+                    appState.entries = seed.entries;
+                    appState.bookings = seed.bookings;
+                    saveState();
+                }
+
+                if (savedUser && CONSULTANTS.some(c => c.id === savedUser)) {
+                    appState.activeConsultantId = savedUser;
+                }
+            } catch (e) {
+                console.error('Error cargando localStorage:', e);
+                const seed = generateSeedData();
+                appState.codes = seed.codes;
+                appState.entries = seed.entries;
+                appState.bookings = seed.bookings;
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.CODES, JSON.stringify(appState.codes));
+                localStorage.setItem(STORAGE_KEYS.ENTRIES, JSON.stringify(appState.entries));
+                localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(appState.bookings));
+                localStorage.setItem(STORAGE_KEYS.ACTIVE_USER, appState.activeConsultantId);
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. HELPERS DE UI Y NOTIFICACIONES TOAST
+        // ---------------------------------------------------------------------
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                info: 'bg-slate-900 text-white border-indigo-500',
+                warning: 'bg-amber-900 text-white border-amber-400',
+                error: 'bg-rose-900 text-white border-rose-500'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                info: 'info',
+                warning: 'alert-triangle',
+                error: 'x-circle'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border-l-4 text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0 text-emerald-400"></i>
+                <span class="flex-1">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        function formatDisplayDate(dateStr) {
+            if (!dateStr) return '';
+            const [y, m, d] = dateStr.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function formatLongSpanishDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            const formatted = dateObj.toLocaleDateString('es-AR', options);
+            return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        }
+
+        function getCategoryBadgeHTML(category) {
+            if (category === 'Facturable') {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Facturable</span>`;
+            }
+            if (category === 'Preventa') {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Preventa</span>`;
+            }
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">Interno</span>`;
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. SELECTORES DE EQUIPO Y CONSULTOR ACTIVO
+        // ---------------------------------------------------------------------
+        function initUserSelectors() {
+            const teamSelect = document.getElementById('active-team-select');
+            const reportTeamSelect = document.getElementById('report-filter-team');
+            
+            teamSelect.innerHTML = '';
+            reportTeamSelect.innerHTML = '<option value="ALL">Todos los Equipos (1 al 8)</option>';
+
+            TEAMS.forEach(team => {
+                const opt = document.createElement('option');
+                opt.value = team.id;
+                opt.textContent = `Equipo ${team.id}`;
+                teamSelect.appendChild(opt);
+
+                const repOpt = document.createElement('option');
+                repOpt.value = team.id;
+                repOpt.textContent = team.name;
+                reportTeamSelect.appendChild(repOpt);
+            });
+
+            const activeConsultant = CONSULTANTS.find(c => c.id === appState.activeConsultantId) || CONSULTANTS[0];
+            teamSelect.value = activeConsultant.teamId;
+            populateConsultantSelect(activeConsultant.teamId, activeConsultant.id);
+
+            teamSelect.addEventListener('change', (e) => {
+                const selectedTeamId = Number(e.target.value);
+                const firstInTeam = CONSULTANTS.find(c => c.teamId === selectedTeamId);
+                if (firstInTeam) {
+                    appState.activeConsultantId = firstInTeam.id;
+                    populateConsultantSelect(selectedTeamId, firstInTeam.id);
+                    onActiveConsultantChanged();
+                }
+            });
+
+            document.getElementById('active-consultant-select').addEventListener('change', (e) => {
+                appState.activeConsultantId = e.target.value;
+                onActiveConsultantChanged();
+            });
+        }
+
+        function populateConsultantSelect(teamId, selectedConsultantId) {
+            const consultantSelect = document.getElementById('active-consultant-select');
+            consultantSelect.innerHTML = '';
+            const teamMembers = CONSULTANTS.filter(c => c.teamId === teamId);
+            teamMembers.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.textContent = `${c.name} (${c.role === 'Líder de Equipo' ? 'Líder' : 'Consultor'})`;
+                consultantSelect.appendChild(opt);
+            });
+            consultantSelect.value = selectedConsultantId;
+        }
+
+        function selectConsultantDirectly(consultantId) {
+            const c = CONSULTANTS.find(item => item.id === consultantId);
+            if (!c) return;
+            appState.activeConsultantId = c.id;
+            document.getElementById('active-team-select').value = c.teamId;
+            populateConsultantSelect(c.teamId, c.id);
+            onActiveConsultantChanged();
+            switchTab('registro');
+            showToast(`Perfil activo cambiado a ${c.name}`, 'info');
+        }
+
+        function onActiveConsultantChanged() {
+            saveState();
+            cancelEditEntry();
+            const consultant = CONSULTANTS.find(c => c.id === appState.activeConsultantId);
+            if (consultant && appState.codes.some(code => code.code === consultant.defaultCode)) {
+                document.getElementById('entry-code').value = consultant.defaultCode;
+                updateSelectedCodeBadge();
+            }
+            refreshAllViews();
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. NAVEGACIÓN POR PESTAÑAS
+        // ---------------------------------------------------------------------
+        function switchTab(tabName) {
+            appState.currentTab = tabName;
+            const views = ['registro', 'equipos', 'consolidado'];
+            
+            views.forEach(v => {
+                const section = document.getElementById(`view-${v}`);
+                const btn = document.getElementById(`tab-btn-${v}`);
+                if (v === tabName) {
+                    section.classList.remove('hidden');
+                    btn.classList.remove('border-transparent', 'text-slate-400', 'hover:text-slate-200');
+                    btn.classList.add('border-indigo-500', 'text-white');
+                } else {
+                    section.classList.add('hidden');
+                    btn.classList.remove('border-indigo-500', 'text-white');
+                    btn.classList.add('border-transparent', 'text-slate-400', 'hover:text-slate-200');
+                }
+            });
+
+            if (tabName === 'equipos') renderTeamsDashboard();
+            if (tabName === 'consolidado') renderConsolidatedReport();
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. FUNCIONALIDAD DE BOOKEO DEL DÍA CORRIENTE
+        // ---------------------------------------------------------------------
+        function isConsultantBookedToday(consultantId) {
+            const today = getTodayStr();
+            const booking = appState.bookings.find(b => b.consultantId === consultantId && b.date === today);
+            const hasHoursToday = appState.entries.some(e => e.consultantId === consultantId && e.date === today);
+            
+            if (booking) {
+                return { booked: true, status: booking.status, timestamp: booking.timestamp, viaHoursOnly: false };
+            }
+            if (hasHoursToday) {
+                return { booked: true, status: 'Horas cargadas hoy', timestamp: 'Hoy', viaHoursOnly: true };
+            }
+            return { booked: false, status: 'Pendiente', timestamp: null, viaHoursOnly: false };
+        }
+
+        function handleQuickBookDay(alsoLog8Hours) {
+            const today = getTodayStr();
+            const consultant = CONSULTANTS.find(c => c.id === appState.activeConsultantId);
+            if (!consultant) return;
+
+            const statusSelect = document.getElementById('quick-booking-status');
+            const selectedStatus = statusSelect.value;
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            // Guardar o actualizar el bookeo del día corriente
+            const existingIdx = appState.bookings.findIndex(b => b.consultantId === consultant.id && b.date === today);
+            if (existingIdx >= 0) {
+                appState.bookings[existingIdx].status = selectedStatus;
+                appState.bookings[existingIdx].timestamp = timeStr;
+            } else {
+                appState.bookings.push({
+                    id: `book-${consultant.id}-${today}-${Date.now()}`,
+                    consultantId: consultant.id,
+                    date: today,
+                    status: selectedStatus,
+                    timestamp: timeStr
+                });
+            }
+
+            // Si eligió "Bookear + 8h Habitual", precargar 8 horas si aún no las tiene
+            if (alsoLog8Hours) {
+                const todayHours = appState.entries
+                    .filter(e => e.consultantId === consultant.id && e.date === today)
+                    .reduce((acc, cur) => acc + Number(cur.hours), 0);
+
+                if (todayHours >= 8) {
+                    showToast(`Día bookeado (${selectedStatus}). Ya tenés ${todayHours} hs cargadas hoy.`, 'info');
+                } else {
+                    const remainingTo8 = Number((8 - todayHours).toFixed(2));
+                    const targetCode = appState.codes.some(c => c.code === consultant.defaultCode)
+                        ? consultant.defaultCode
+                        : appState.codes[0].code;
+
+                    appState.entries.unshift({
+                        id: `entry-${Date.now()}`,
+                        consultantId: consultant.id,
+                        date: today,
+                        code: targetCode,
+                        hours: remainingTo8,
+                        notes: `Jornada bookeada (${selectedStatus})`
+                    });
+                    showToast(`¡Listo! Día bookeado (${selectedStatus}) + ${remainingTo8} hs cargadas en ${targetCode}.`, 'success');
+                }
+            } else {
+                showToast(`Día corriente bookeado para ${consultant.name}: ${selectedStatus} (${timeStr} hs).`, 'success');
+            }
+
+            saveState();
+            refreshAllViews();
+        }
+
+        function renderBookingBanner() {
+            const consultant = CONSULTANTS.find(c => c.id === appState.activeConsultantId);
+            const team = TEAMS.find(t => t.id === consultant.teamId);
+            const todayStatus = isConsultantBookedToday(consultant.id);
+
+            document.getElementById('welcome-consultant-name').textContent = consultant.name;
+            document.getElementById('user-team-pill').textContent = team ? team.name : `Equipo ${consultant.teamId}`;
+            document.getElementById('user-default-code-pill').textContent = `Habitual: ${consultant.defaultCode}`;
+
+            const indicator = document.getElementById('today-booking-indicator');
+            const btnBookPresence = document.getElementById('btn-book-presence');
+
+            if (todayStatus.booked) {
+                indicator.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full font-semibold">
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        Día Corriente Bookeado: <strong class="text-white">${todayStatus.status}</strong> (${todayStatus.timestamp})
+                    </span>
+                `;
+                btnBookPresence.innerHTML = `
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>Actualizar Estado Hoy</span>
+                `;
+            } else {
+                indicator.innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 bg-amber-500/20 text-amber-200 border border-amber-400/30 px-3 py-1 rounded-full font-semibold">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-400"></i>
+                        Aún no bookeaste tu día corriente de hoy
+                    </span>
+                `;
+                btnBookPresence.innerHTML = `
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Bookear Día Hoy</span>
+                `;
+            }
+
+            // Actualizar contador global en header y banner
+            const bookedCount = CONSULTANTS.filter(c => isConsultantBookedToday(c.id).booked).length;
+            document.getElementById('global-booked-summary').textContent = `${bookedCount}/40 bookeados hoy`;
+            document.getElementById('badge-booked-count').textContent = `${bookedCount}/40`;
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. FORMULARIO DE CARGA DE HORAS POR CÓDIGOS
+        // ---------------------------------------------------------------------
+        function populateCodeSelect(filterText = '') {
+            const select = document.getElementById('entry-code');
+            const currentVal = select.value;
+            select.innerHTML = '';
+
+            const query = filterText.trim().toLowerCase();
+            const categories = ['Facturable', 'Preventa', 'Interno'];
+            let totalMatches = 0;
+
+            categories.forEach(cat => {
+                const matchingCodes = appState.codes.filter(c => {
+                    if (c.category !== cat) return false;
+                    if (!query) return true;
+                    return c.code.toLowerCase().includes(query) || c.name.toLowerCase().includes(query);
+                });
+
+                if (matchingCodes.length > 0) {
+                    const group = document.createElement('optgroup');
+                    group.label = `── ${cat.toUpperCase()} ──`;
+                    matchingCodes.forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.code;
+                        opt.textContent = `${item.code} · ${item.name}`;
+                        group.appendChild(opt);
+                        totalMatches++;
+                    });
+                    select.appendChild(group);
+                }
+            });
+
+            if (totalMatches === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'Sin coincidencias con el filtro...';
+                select.appendChild(opt);
+            } else if (currentVal && Array.from(select.options).some(o => o.value === currentVal)) {
+                select.value = currentVal;
+            }
+
+            updateSelectedCodeBadge();
+        }
+
+        function filterCodeOptions() {
+            const query = document.getElementById('code-search-input').value;
+            populateCodeSelect(query);
+        }
+
+        function updateSelectedCodeBadge() {
+            const codeVal = document.getElementById('entry-code').value;
+            const codeObj = appState.codes.find(c => c.code === codeVal);
+            const badge = document.getElementById('selected-code-badge');
+            if (!codeObj) {
+                badge.textContent = 'Sin código';
+                badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+                return;
+            }
+            if (codeObj.category === 'Facturable') {
+                badge.textContent = 'Facturable';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+            } else if (codeObj.category === 'Preventa') {
+                badge.textContent = 'Preventa';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+            } else {
+                badge.textContent = 'Interno';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
+            }
+        }
+
+        function setFormDateToday() {
+            document.getElementById('entry-date').value = getTodayStr();
+            onFormDateChanged();
+        }
+
+        function onFormDateChanged() {
+            checkHoursWarning();
+            renderUserDaySummary();
+            renderUserEntriesTable();
+        }
+
+        function setQuickHours(hrs) {
+            document.getElementById('entry-hours').value = hrs;
+            checkHoursWarning();
+        }
+
+        function checkHoursWarning() {
+            const dateVal = document.getElementById('entry-date').value;
+            const inputHours = parseFloat(document.getElementById('entry-hours').value) || 0;
+            const editId = document.getElementById('entry-edit-id').value;
+
+            const existingHours = appState.entries
+                .filter(e => e.consultantId === appState.activeConsultantId && e.date === dateVal && e.id !== editId)
+                .reduce((sum, e) => sum + Number(e.hours), 0);
+
+            const projectedTotal = existingHours + inputHours;
+            const warningBox = document.getElementById('hours-warning-box');
+            const warningText = document.getElementById('hours-warning-text');
+
+            if (projectedTotal > 24) {
+                warningBox.classList.remove('hidden');
+                warningBox.className = 'mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2';
+                warningText.textContent = `Error: El total del día sería ${projectedTotal.toFixed(2)} hs (máximo permitido: 24 hs).`;
+            } else if (projectedTotal > 12) {
+                warningBox.classList.remove('hidden');
+                warningBox.className = 'mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-start gap-2';
+                warningText.textContent = `Alerta de sobrecarga: El total diario llegará a ${projectedTotal.toFixed(2)} hs (supera las 12 hs).`;
+            } else if (projectedTotal > 8) {
+                warningBox.classList.remove('hidden');
+                warningBox.className = 'mt-2 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs flex items-start gap-2';
+                warningText.textContent = `Nota: Con este registro acumularás ${projectedTotal.toFixed(2)} hs en el día (horas extra sobre jornada de 8 hs).`;
+            } else {
+                warningBox.classList.add('hidden');
+            }
+            lucide.createIcons({ root: warningBox });
+        }
+
+        function handleSaveTimeEntry(event) {
+            event.preventDefault();
+            const editId = document.getElementById('entry-edit-id').value;
+            const date = document.getElementById('entry-date').value;
+            const code = document.getElementById('entry-code').value;
+            const hours = parseFloat(document.getElementById('entry-hours').value);
+            const notes = document.getElementById('entry-notes').value.trim();
+
+            if (!date || !code || isNaN(hours) || hours <= 0) {
+                showToast('Completá una fecha, código válido y cantidad de horas mayor a 0.', 'error');
+                return;
+            }
+
+            // Validar máximo 24 horas en el mismo día
+            const otherHoursSameDay = appState.entries
+                .filter(e => e.consultantId === appState.activeConsultantId && e.date === date && e.id !== editId)
+                .reduce((sum, e) => sum + Number(e.hours), 0);
+
+            if (otherHoursSameDay + hours > 24) {
+                showToast(`No podés superar las 24 horas en un mismo día (ya tenés ${otherHoursSameDay} hs cargadas).`, 'error');
+                return;
+            }
+
+            if (editId) {
+                const idx = appState.entries.findIndex(e => e.id === editId);
+                if (idx >= 0) {
+                    appState.entries[idx] = {
+                        ...appState.entries[idx],
+                        date,
+                        code,
+                        hours,
+                        notes
+                    };
+                    showToast('Registro de horas actualizado correctamente.', 'success');
+                }
+                cancelEditEntry();
+            } else {
+                appState.entries.unshift({
+                    id: `entry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    consultantId: appState.activeConsultantId,
+                    date,
+                    code,
+                    hours,
+                    notes
+                });
+
+                // Si cargó horas para HOY y aún no tenía check-in, registrar automáticamente presencia
+                if (date === getTodayStr()) {
+                    const alreadyBooked = appState.bookings.some(b => b.consultantId === appState.activeConsultantId && b.date === date);
+                    if (!alreadyBooked) {
+                        const now = new Date();
+                        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                        appState.bookings.push({
+                            id: `book-${appState.activeConsultantId}-${date}`,
+                            consultantId: appState.activeConsultantId,
+                            date,
+                            status: document.getElementById('quick-booking-status').value,
+                            timestamp: timeStr
+                        });
+                    }
+                }
+
+                showToast(`${hours} hs registradas en ${code}.`, 'success');
+                document.getElementById('entry-notes').value = '';
+            }
+
+            saveState();
+            refreshAllViews();
+        }
+
+        function editEntry(entryId) {
+            const entry = appState.entries.find(e => e.id === entryId);
+            if (!entry) return;
+
+            document.getElementById('entry-edit-id').value = entry.id;
+            document.getElementById('entry-date').value = entry.date;
+            document.getElementById('code-search-input').value = '';
+            populateCodeSelect('');
+            document.getElementById('entry-code').value = entry.code;
+            updateSelectedCodeBadge();
+            document.getElementById('entry-hours').value = entry.hours;
+            document.getElementById('entry-notes').value = entry.notes || '';
+
+            document.getElementById('form-title').textContent = 'Editar Registro de Horas';
+            document.getElementById('btn-submit-text').textContent = 'Guardar Cambios';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+            checkHoursWarning();
+            document.getElementById('time-entry-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function cancelEditEntry() {
+            document.getElementById('entry-edit-id').value = '';
+            document.getElementById('form-title').textContent = 'Cargar Horas a Código';
+            document.getElementById('btn-submit-text').textContent = 'Registrar Horas';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+            document.getElementById('entry-notes').value = '';
+            checkHoursWarning();
+        }
+
+        function deleteEntry(entryId) {
+            appState.entries = appState.entries.filter(e => e.id !== entryId);
+            saveState();
+            refreshAllViews();
+            showToast('Registro eliminado.', 'info');
+        }
+
+        // ---------------------------------------------------------------------
+        // 8. RESUMEN DIARIO E HISTORIAL DEL CONSULTOR ACTIVO
+        // ---------------------------------------------------------------------
+        function renderUserDaySummary() {
+            const selectedDate = document.getElementById('entry-date').value || getTodayStr();
+            const isToday = selectedDate === getTodayStr();
+            document.getElementById('selected-date-label').textContent = isToday
+                ? `Resumen de horas cargadas para hoy (${formatDisplayDate(selectedDate)})`
+                : `Resumen de horas cargadas para el ${formatDisplayDate(selectedDate)}`;
+
+            const dayEntries = appState.entries.filter(e => e.consultantId === appState.activeConsultantId && e.date === selectedDate);
+            
+            let total = 0;
+            let billable = 0;
+            let presales = 0;
+            let internal = 0;
+
+            dayEntries.forEach(e => {
+                const h = Number(e.hours);
+                total += h;
+                const codeObj = appState.codes.find(c => c.code === e.code);
+                const cat = codeObj ? codeObj.category : 'Interno';
+                if (cat === 'Facturable') billable += h;
+                else if (cat === 'Preventa') presales += h;
+                else internal += h;
+            });
+
+            document.getElementById('day-total-hours').textContent = total.toFixed(1);
+            document.getElementById('day-billable-hours').textContent = `${billable.toFixed(1)} hs`;
+            document.getElementById('day-presales-hours').textContent = `${presales.toFixed(1)} hs`;
+            document.getElementById('day-internal-hours').textContent = `${internal.toFixed(1)} hs`;
+
+            const pct = Math.min(100, Math.round((total / 8) * 100));
+            const bar = document.getElementById('day-progress-bar');
+            bar.style.width = `${pct}%`;
+            if (total > 8) {
+                bar.className = 'bg-amber-500 h-full rounded-full transition-all duration-300';
+            } else if (total === 8) {
+                bar.className = 'bg-emerald-500 h-full rounded-full transition-all duration-300';
+            } else {
+                bar.className = 'bg-indigo-600 h-full rounded-full transition-all duration-300';
+            }
+        }
+
+        function renderUserEntriesTable() {
+            const tbody = document.getElementById('user-entries-tbody');
+            const filterMode = document.getElementById('user-entries-filter').value;
+            const selectedDate = document.getElementById('entry-date').value || getTodayStr();
+
+            let list = appState.entries.filter(e => e.consultantId === appState.activeConsultantId);
+            if (filterMode === 'selected_date') {
+                list = list.filter(e => e.date === selectedDate);
+            }
+
+            // Ordenar por fecha descendente
+            list.sort((a, b) => b.date.localeCompare(a.date));
+
+            if (list.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 px-4 text-center text-slate-400 text-sm">
+                            No hay registros de horas para el filtro seleccionado. Usá el formulario o el botón de bookeo rápido para cargar tu jornada.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = list.map(entry => {
+                const codeObj = appState.codes.find(c => c.code === entry.code);
+                const codeName = codeObj ? codeObj.name : 'Proyecto';
+                const cat = codeObj ? codeObj.category : 'Interno';
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-slate-600">
+                            ${formatDisplayDate(entry.date)}
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-mono text-xs font-bold text-indigo-700">${entry.code}</div>
+                            <div class="text-xs text-slate-700 line-clamp-1">${codeName}</div>
+                            ${entry.notes ? `<div class="text-[11px] text-slate-400 italic mt-0.5 line-clamp-1">"${entry.notes}"</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            ${getCategoryBadgeHTML(cat)}
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-slate-900">
+                            ${Number(entry.hours).toFixed(2)} hs
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap text-right">
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" onclick="editEntry('${entry.id}')" title="Editar registro" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" onclick="deleteEntry('${entry.id}')" title="Eliminar registro" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons({ root: tbody });
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. VISTA 2: TABLERO DE ESTADO DE LOS 8 EQUIPOS (HOY)
+        // ---------------------------------------------------------------------
+        function setTeamsFilter(filter) {
+            appState.teamsFilter = filter;
+            ['all', 'booked', 'pending'].forEach(f => {
+                const btn = document.getElementById(`filter-team-${f}`);
+                if (f === filter) {
+                    btn.className = 'team-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition-colors';
+                } else {
+                    btn.className = 'team-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors';
+                }
+            });
+            renderTeamsDashboard();
+        }
+
+        function renderTeamsDashboard() {
+            const today = getTodayStr();
+            let bookedTotal = 0;
+            let todayHoursTotal = 0;
+            let todayBillableTotal = 0;
+            let completeTeamsCount = 0;
+
+            // Calcular KPIs globales de hoy
+            CONSULTANTS.forEach(c => {
+                const st = isConsultantBookedToday(c.id);
+                if (st.booked) bookedTotal++;
+            });
+
+            appState.entries.filter(e => e.date === today).forEach(e => {
+                const h = Number(e.hours);
+                todayHoursTotal += h;
+                const codeObj = appState.codes.find(c => c.code === e.code);
+                if (codeObj && codeObj.category === 'Facturable') {
+                    todayBillableTotal += h;
+                }
+            });
+
+            const container = document.getElementById('teams-grid-container');
+            container.innerHTML = '';
+
+            TEAMS.forEach(team => {
+                const members = CONSULTANTS.filter(c => c.teamId === team.id);
+                const teamBookedCount = members.filter(m => isConsultantBookedToday(m.id).booked).length;
+                if (teamBookedCount === members.length) completeTeamsCount++;
+
+                const visibleMembers = members.filter(m => {
+                    const isBooked = isConsultantBookedToday(m.id).booked;
+                    if (appState.teamsFilter === 'booked') return isBooked;
+                    if (appState.teamsFilter === 'pending') return !isBooked;
+                    return true;
+                });
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col';
+
+                const isTeamComplete = teamBookedCount === members.length;
+                const headerBadgeClass = isTeamComplete
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-indigo-50 text-indigo-700 border-indigo-200';
+
+                card.innerHTML = `
+                    <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex items-start justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-900">${team.name}</h4>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Líder: ${team.lead}</p>
+                        </div>
+                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${headerBadgeClass}">
+                            ${teamBookedCount}/${members.length}
+                        </span>
+                    </div>
+                    <div class="p-3 divide-y divide-slate-100 flex-1">
+                        ${visibleMembers.length === 0 ? `
+                            <div class="py-6 text-center text-xs text-slate-400">Sin consultores en este filtro</div>
+                        ` : visibleMembers.map(member => {
+                            const statusInfo = isConsultantBookedToday(member.id);
+                            const memberHoursToday = appState.entries
+                                .filter(e => e.consultantId === member.id && e.date === today)
+                                .reduce((sum, e) => sum + Number(e.hours), 0);
+
+                            return `
+                                <div onclick="selectConsultantDirectly('${member.id}')" class="py-2.5 px-2 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer flex items-center justify-between gap-2 group">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0 ${statusInfo.booked ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
+                                        <div class="truncate">
+                                            <div class="text-xs font-semibold text-slate-800 group-hover:text-indigo-600 truncate">
+                                                ${member.name}
+                                            </div>
+                                            <div class="text-[11px] ${statusInfo.booked ? 'text-emerald-700' : 'text-amber-600'} truncate">
+                                                ${statusInfo.booked ? statusInfo.status : 'Pendiente de bookeo'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="text-xs font-bold ${memberHoursToday > 0 ? 'text-slate-900' : 'text-slate-400'}">
+                                            ${memberHoursToday.toFixed(1)}h
+                                        </span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            // Actualizar tarjetas KPI
+            document.getElementById('kpi-booked-total').textContent = `${bookedTotal} / 40`;
+            document.getElementById('kpi-booked-pct').textContent = `${Math.round((bookedTotal / 40) * 100)}% del personal activo`;
+            document.getElementById('kpi-pending-total').textContent = `${40 - bookedTotal}`;
+            document.getElementById('kpi-today-hours').textContent = `${todayHoursTotal.toFixed(1)} hs`;
+            const billablePct = todayHoursTotal > 0 ? Math.round((todayBillableTotal / todayHoursTotal) * 100) : 0;
+            document.getElementById('kpi-today-billable-pct').textContent = `${billablePct}% horas facturables`;
+            document.getElementById('kpi-teams-complete').textContent = `${completeTeamsCount} / 8`;
+        }
+
+        // ---------------------------------------------------------------------
+        // 10. VISTA 3: CONSOLIDADO POR CÓDIGOS & EXPORTACIÓN CSV
+        // ---------------------------------------------------------------------
+        function getFilteredReportEntries() {
+            const teamFilter = document.getElementById('report-filter-team').value;
+            const catFilter = document.getElementById('report-filter-category').value;
+            const dateFrom = document.getElementById('report-date-from').value;
+            const dateTo = document.getElementById('report-date-to').value;
+
+            return appState.entries.filter(entry => {
+                const consultant = CONSULTANTS.find(c => c.id === entry.consultantId);
+                if (!consultant) return false;
+
+                if (teamFilter !== 'ALL' && String(consultant.teamId) !== String(teamFilter)) return false;
+
+                const codeObj = appState.codes.find(c => c.code === entry.code);
+                const category = codeObj ? codeObj.category : 'Interno';
+                if (catFilter !== 'ALL' && category !== catFilter) return false;
+
+                if (dateFrom && entry.date < dateFrom) return false;
+                if (dateTo && entry.date > dateTo) return false;
+
+                return true;
+            });
+        }
+
+        function renderConsolidatedReport() {
+            const filteredEntries = getFilteredReportEntries();
+
+            let totalHours = 0;
+            let billableHours = 0;
+            let presalesHours = 0;
+            let internalHours = 0;
+
+            const byCodeMap = {};
+
+            filteredEntries.forEach(entry => {
+                const h = Number(entry.hours);
+                totalHours += h;
+
+                const codeObj = appState.codes.find(c => c.code === entry.code);
+                const cat = codeObj ? codeObj.category : 'Interno';
+                const name = codeObj ? codeObj.name : 'Código sin descripción';
+
+                if (cat === 'Facturable') billableHours += h;
+                else if (cat === 'Preventa') presalesHours += h;
+                else internalHours += h;
+
+                if (!byCodeMap[entry.code]) {
+                    byCodeMap[entry.code] = {
+                        code: entry.code,
+                        name,
+                        category: cat,
+                        hours: 0,
+                        consultants: new Set()
+                    };
+                }
+                byCodeMap[entry.code].hours += h;
+                byCodeMap[entry.code].consultants.add(entry.consultantId);
+            });
+
+            // Actualizar KPIs
+            document.getElementById('rep-total-hours').textContent = `${totalHours.toFixed(1)} hs`;
+            document.getElementById('rep-total-records').textContent = `${filteredEntries.length} registros imputados`;
+            document.getElementById('rep-billable-hours').textContent = `${billableHours.toFixed(1)} hs`;
+            const utilRate = totalHours > 0 ? Math.round((billableHours / totalHours) * 100) : 0;
+            document.getElementById('rep-utilization-rate').textContent = `Tasa de utilización: ${utilRate}%`;
+
+            document.getElementById('rep-presales-hours').textContent = `${presalesHours.toFixed(1)} hs`;
+            document.getElementById('rep-presales-pct').textContent = `${totalHours > 0 ? Math.round((presalesHours / totalHours) * 100) : 0}% del total`;
+
+            document.getElementById('rep-internal-hours').textContent = `${internalHours.toFixed(1)} hs`;
+            document.getElementById('rep-internal-pct').textContent = `${totalHours > 0 ? Math.round((internalHours / totalHours) * 100) : 0}% del total`;
+
+            // Renderizar tabla agrupada por código
+            const codesSummary = Object.values(byCodeMap).sort((a, b) => b.hours - a.hours);
+            const summaryTbody = document.getElementById('consolidated-codes-tbody');
+
+            if (codesSummary.length === 0) {
+                summaryTbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay horas registradas para los filtros seleccionados.</td>
+                    </tr>
+                `;
+            } else {
+                summaryTbody.innerHTML = codesSummary.map(item => {
+                    const sharePct = totalHours > 0 ? ((item.hours / totalHours) * 100).toFixed(1) : '0.0';
+                    return `
+                        <tr class="hover:bg-slate-50/80">
+                            <td class="py-3 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">${item.code}</td>
+                            <td class="py-3 px-4 text-slate-800 font-medium">${item.name}</td>
+                            <td class="py-3 px-4 whitespace-nowrap">${getCategoryBadgeHTML(item.category)}</td>
+                            <td class="py-3 px-4 text-center text-xs font-semibold text-slate-600">${item.consultants.size}</td>
+                            <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${item.hours.toFixed(1)} hs</td>
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
+                                        <div class="bg-indigo-600 h-full rounded-full" style="width: ${sharePct}%"></div>
+                                    </div>
+                                    <span class="text-xs font-semibold text-slate-600 w-11 text-right">${sharePct}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Renderizar tabla de detalle
+            const detailTbody = document.getElementById('consolidated-detail-tbody');
+            const sortedDetail = [...filteredEntries].sort((a, b) => b.date.localeCompare(a.date));
+
+            if (sortedDetail.length === 0) {
+                detailTbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-6 text-center text-slate-400 text-sm">Sin registros individuales para mostrar.</td>
+                    </tr>
+                `;
+            } else {
+                detailTbody.innerHTML = sortedDetail.map(entry => {
+                    const consultant = CONSULTANTS.find(c => c.id === entry.consultantId);
+                    return `
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-2.5 px-4 whitespace-nowrap text-slate-600">${formatDisplayDate(entry.date)}</td>
+                            <td class="py-2.5 px-4 whitespace-nowrap text-slate-600">Equipo ${consultant ? consultant.teamId : '-'}</td>
+                            <td class="py-2.5 px-4 font-medium text-slate-800 whitespace-nowrap">${consultant ? consultant.name : 'Consultor'}</td>
+                            <td class="py-2.5 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">${entry.code}</td>
+                            <td class="py-2.5 px-4 text-slate-500 max-w-xs truncate">${entry.notes || '—'}</td>
+                            <td class="py-2.5 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${Number(entry.hours).toFixed(2)} hs</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        function exportToCSV() {
+            const entries = getFilteredReportEntries();
+            if (entries.length === 0) {
+                showToast('No hay registros filtrados para exportar.', 'warning');
+                return;
+            }
+
+            const headers = ['Fecha', 'Equipo', 'Lider_Equipo', 'Consultor', 'Rol', 'Codigo_Proyecto', 'Nombre_Proyecto', 'Categoria', 'Horas', 'Notas'];
+            const rows = entries.map(entry => {
+                const consultant = CONSULTANTS.find(c => c.id === entry.consultantId) || {};
+                const team = TEAMS.find(t => t.id === consultant.teamId) || {};
+                const codeObj = appState.codes.find(c => c.code === entry.code) || {};
+
+                return [
+                    entry.date,
+                    `Equipo ${consultant.teamId || ''}`,
+                    team.lead || '',
+                    consultant.name || '',
+                    consultant.role || '',
+                    entry.code,
+                    codeObj.name || '',
+                    codeObj.category || '',
+                    String(entry.hours).replace('.', ','), // Formato decimal amigable para Excel en español
+                    (entry.notes || '').replace(/"/g, '""')
+                ].map(val => `"${val}"`).join(';');
+            });
+
+            // BOM UTF-8 (\uFEFF) para que Excel abra acentos y eñes correctamente
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `ConsultTime_Horas_${getTodayStr()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`Exportados ${entries.length} registros a CSV correctamente.`, 'success');
+        }
+
+        // ---------------------------------------------------------------------
+        // 11. GESTOR DE CÓDIGOS DE PROYECTO (MODAL)
+        // ---------------------------------------------------------------------
+        function openCodesModal() {
+            resetCodeManagerForm();
+            renderCodesModalTable();
+            document.getElementById('codes-modal').classList.remove('hidden');
+        }
+
+        function closeCodesModal() {
+            document.getElementById('codes-modal').classList.add('hidden');
+        }
+
+        function renderCodesModalTable() {
+            const tbody = document.getElementById('codes-modal-tbody');
+            tbody.innerHTML = appState.codes.map(item => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 font-mono text-xs font-bold text-indigo-700 pr-3">${item.code}</td>
+                    <td class="py-2.5 text-slate-800 pr-3">${item.name}</td>
+                    <td class="py-2.5 pr-3">${getCategoryBadgeHTML(item.category)}</td>
+                    <td class="py-2.5 text-right whitespace-nowrap">
+                        <button type="button" onclick="startEditProjectCode('${item.code}')" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer" title="Editar código">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="deleteProjectCode('${item.code}')" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer" title="Eliminar código">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons({ root: tbody });
+        }
+
+        function handleSaveProjectCode(event) {
+            event.preventDefault();
+            const originalCode = document.getElementById('code-edit-original').value;
+            const codeVal = document.getElementById('new-code-id').value.trim().toUpperCase().replace(/\s+/g, '-');
+            const nameVal = document.getElementById('new-code-name').value.trim();
+            const catVal = document.getElementById('new-code-category').value;
+
+            if (!codeVal || !nameVal) return;
+
+            if (originalCode) {
+                const idx = appState.codes.findIndex(c => c.code === originalCode);
+                if (idx >= 0) {
+                    appState.codes[idx] = { code: codeVal, name: nameVal, category: catVal };
+                    // Actualizar también las imputaciones existentes si cambió el código
+                    if (originalCode !== codeVal) {
+                        appState.entries.forEach(e => {
+                            if (e.code === originalCode) e.code = codeVal;
+                        });
+                    }
+                    showToast(`Código ${codeVal} actualizado.`, 'success');
+                }
+            } else {
+                if (appState.codes.some(c => c.code === codeVal)) {
+                    showToast(`El código ${codeVal} ya existe en el catálogo.`, 'warning');
+                    return;
+                }
+                appState.codes.unshift({ code: codeVal, name: nameVal, category: catVal });
+                showToast(`Nuevo código ${codeVal} agregado.`, 'success');
+            }
+
+            saveState();
+            resetCodeManagerForm();
+            renderCodesModalTable();
+            populateCodeSelect(document.getElementById('code-search-input').value);
+            refreshAllViews();
+        }
+
+        function startEditProjectCode(code) {
+            const item = appState.codes.find(c => c.code === code);
+            if (!item) return;
+            document.getElementById('code-edit-original').value = item.code;
+            document.getElementById('new-code-id').value = item.code;
+            document.getElementById('new-code-name').value = item.name;
+            document.getElementById('new-code-category').value = item.category;
+            document.getElementById('btn-save-code-text').textContent = 'Guardar Cambios';
+            document.getElementById('btn-cancel-code-edit').classList.remove('hidden');
+        }
+
+        function resetCodeManagerForm() {
+            document.getElementById('code-edit-original').value = '';
+            document.getElementById('new-code-id').value = '';
+            document.getElementById('new-code-name').value = '';
+            document.getElementById('new-code-category').value = 'Facturable';
+            document.getElementById('btn-save-code-text').textContent = 'Agregar Código';
+            document.getElementById('btn-cancel-code-edit').classList.add('hidden');
+        }
+
+        function deleteProjectCode(code) {
+            if (appState.codes.length <= 1) {
+                showToast('Debe existir al menos un código activo en el sistema.', 'warning');
+                return;
+            }
+            appState.codes = appState.codes.filter(c => c.code !== code);
+            saveState();
+            renderCodesModalTable();
+            populateCodeSelect(document.getElementById('code-search-input').value);
+            refreshAllViews();
+            showToast(`Código ${code} eliminado del catálogo.`, 'info');
+        }
+
+        // ---------------------------------------------------------------------
+        // 12. REINICIO DE DATOS DEMO
+        // ---------------------------------------------------------------------
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function confirmResetDemoData() {
+            const seed = generateSeedData();
+            appState.codes = seed.codes;
+            appState.entries = seed.entries;
+            appState.bookings = seed.bookings;
+            saveState();
+            populateCodeSelect('');
+            refreshAllViews();
+            closeResetModal();
+            showToast('Datos de demostración reiniciados correctamente.', 'success');
+        }
+
+        // ---------------------------------------------------------------------
+        // 13. REFRESCO GLOBAL Y ARRANQUE DE APLICACIÓN
+        // ---------------------------------------------------------------------
+        function refreshAllViews() {
+            renderBookingBanner();
+            renderUserDaySummary();
+            renderUserEntriesTable();
+            renderTeamsDashboard();
+            renderConsolidatedReport();
+            lucide.createIcons();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = getTodayStr();
+            const yesterday = getYesterdayStr();
+
+            document.getElementById('header-date-display').textContent = formatLongSpanishDate(today);
+            document.getElementById('entry-date').value = today;
+            document.getElementById('entry-date').addEventListener('change', onFormDateChanged);
+
+            // Rango de fechas por defecto en reportes (ayer hasta hoy)
+            document.getElementById('report-date-from').value = yesterday;
+            document.getElementById('report-date-to').value = today;
+
+            loadState();
+            initUserSelectors();
+            populateCodeSelect('');
+
+            const activeConsultant = CONSULTANTS.find(c => c.id === appState.activeConsultantId);
+            if (activeConsultant && appState.codes.some(c => c.code === activeConsultant.defaultCode)) {
+                document.getElementById('entry-code').value = activeConsultant.defaultCode;
+                updateSelectedCodeBadge();
+            }
+
+            refreshAllViews();
+        });
+    </script>
+</body>
+</html>
